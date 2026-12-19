@@ -29,7 +29,7 @@ fi
 TOUCHPAD_BLOCK=$(awk -v RS= '/N: Name="(ASUE|ELAN|ASUP|ASUF|ASCP|ASCF)[^"]*Touchpad"/ && !/9008|9009/ { print; exit }' /proc/bus/input/devices)
 TOUCHPAD_NAME=$(sed -n 's/^N: Name="\(.*\)"$/\1/p' <<<"$TOUCHPAD_BLOCK")
 TOUCHPAD_PHYS=$(sed -n 's/^P: Phys=\(i2c-[^[:space:]]*\)$/\1/p' <<<"$TOUCHPAD_BLOCK")
-TOUCHPAD_EVENT=$(grep -o 'event[0-9]\+' <<<"$TOUCHPAD_BLOCK" | head -1)
+TOUCHPAD_EVENT=$(grep -o 'event[0-9]\+' <<<"$TOUCHPAD_BLOCK" | head -1 || true)
 TOUCHPAD_SYSFS=$(sed -n 's/^S: Sysfs=\(.*\)$/\1/p' <<<"$TOUCHPAD_BLOCK")
 TOUCHPAD_HIDRAW=$(basename "$(ls -d /sys"$TOUCHPAD_SYSFS"/../../hidraw/hidraw* 2>/dev/null | head -1)" 2>/dev/null || true)
 
@@ -44,7 +44,8 @@ echo
 
 sudo apt-get install -y \
     python3-dbus python3-gi python3-libevdev python3-numpy python3-periphery \
-    python3-pyasyncore python3-pyinotify python3-pywayland python3-xkbcommon
+    python3-pyasyncore python3-pyinotify python3-pywayland python3-systemd \
+    python3-xkbcommon
 
 sudo install -d -m 755 "$INSTALL_DIR" "$INSTALL_DIR/layouts"
 sudo install -m 644 numberpad.py "$INSTALL_DIR/"
@@ -55,7 +56,8 @@ fi
 sudo python3 -m compileall -q "$INSTALL_DIR"
 
 sudo tee "$UDEV_RULES" >/dev/null <<EOF
-# Grants the logged-in user access to the touchpad only, never to the keyboard.
+# Grants the user of the active local session access to the touchpad (evdev
+# and hidraw) and to uinput, never to the keyboard.
 SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="$TOUCHPAD_NAME", TAG+="uaccess"
 SUBSYSTEM=="hidraw", KERNELS=="$TOUCHPAD_PHYS", TAG+="uaccess"
 KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
@@ -65,6 +67,7 @@ TRIGGER_ARGS=(--sysname-match=uinput --sysname-match="$TOUCHPAD_EVENT")
 if [[ -n "$TOUCHPAD_HIDRAW" ]]; then
     TRIGGER_ARGS+=(--sysname-match="$TOUCHPAD_HIDRAW")
 fi
+sudo modprobe uinput
 sudo udevadm control --reload-rules
 sudo udevadm trigger --action=change "${TRIGGER_ARGS[@]}"
 sudo udevadm settle

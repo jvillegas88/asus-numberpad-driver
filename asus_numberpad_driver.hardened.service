@@ -8,6 +8,9 @@ Type=simple
 ExecStart=/usr/bin/python3 @INSTALL_DIR@/numberpad.py @LAYOUT_NAME@ %h/.config/asus-numberpad-driver/
 Restart=on-failure
 RestartSec=2
+# logs to the journal directly, suppress double logging
+StandardOutput=null
+StandardError=null
 NoNewPrivileges=yes
 RestrictAddressFamilies=AF_UNIX AF_NETLINK
 LockPersonality=yes
