@@ -1425,17 +1425,22 @@ while try_times > 0:
                 keyboard = line.split("event")[1]
                 keyboard = keyboard.split(" ")[0]
 
-                with open('/dev/input/event' + str(keyboard), 'rb') as fd_k:
-                    d_k = Device(fd_k)
+                try:
+                    with open('/dev/input/event' + str(keyboard), 'rb') as fd_k:
+                        d_k = Device(fd_k)
 
-                    if d_k.has(EV_LED.LED_NUML):
-                        keyboard_detected = 2
-                        log.info('Set keyboard %s from %s', keyboard, line.strip())
-                    else:
-                        keyboard_detected = 0
-                        keyboard = None
+                        if d_k.has(EV_LED.LED_NUML):
+                            keyboard_detected = 2
+                            log.info('Set keyboard %s from %s', keyboard, line.strip())
+                        else:
+                            keyboard_detected = 0
+                            keyboard = None
 
-                    d_k = None
+                        d_k = None
+                except PermissionError:
+                    log.info('Keyboard %s is not readable, continuing without it', keyboard)
+                    keyboard_detected = 0
+                    keyboard = None
 
             # Do not stop looking if touchpad and keyboard have been found
             # because more drivers can be installed
