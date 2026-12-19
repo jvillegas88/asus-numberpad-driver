@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 
+# Modified by jvillegas88 on 2026-12-19: keeps running without the keyboard
+# when its input device is not readable (see HARDENED.md).
+
 import configparser
 import importlib
 import logging
