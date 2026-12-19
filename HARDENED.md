@@ -1,8 +1,11 @@
 # Instalación con permisos mínimos
 
-Fork de [asus-numberpad-driver](https://github.com/asus-linux-drivers/asus-numberpad-driver) con un instalador propio. El objetivo es que la seguridad no quede por debajo de la del driver oficial de ASUS en Windows.
+Fork de [asus-numberpad-driver](https://github.com/asus-linux-drivers/asus-numberpad-driver), el driver de la comunidad para el NumberPad de ASUS. El driver es el del proyecto original: este fork solo agrega un instalador alternativo, pensado para dar los permisos mínimos. El objetivo es que la seguridad no quede por debajo de la del driver oficial de ASUS en Windows.
 
-El instalador original agrega el usuario a los grupos `input`, `i2c`, `uinput` y `numberpad`. Con `input`, cualquier programa del usuario puede leer el teclado físico, incluso la pantalla de bloqueo y la contraseña de `sudo`. Con `i2c`, accede a todos los buses i2c del equipo. Además, manda a Google Analytics datos de la instalación con el UUID de hardware: lo informa en su README, pero no pide confirmación.
+Las dos diferencias de fondo con el instalador original:
+
+- **Permisos:** el original agrega el usuario a los grupos `input`, `i2c`, `uinput` y `numberpad`, lo que da acceso a todos los dispositivos de entrada, incluido el teclado físico, y a los buses i2c. Este da acceso solo al touchpad.
+- **Datos de la instalación:** el original envía a Google Analytics el modelo, la distribución, el touchpad y un identificador del equipo, como explica su README. Este no envía datos.
 
 ## Qué cambia respecto del original
 
@@ -10,7 +13,7 @@ El instalador original agrega el usuario a los grupos `input`, `i2c`, `uinput` y
   - el touchpad (lectura de sus eventos),
   - el dispositivo HID del touchpad (`hidraw`, lectura y escritura), que hace falta para controlar la luz,
   - `/dev/uinput`, el teclado virtual por el que el driver manda las teclas.
-- El usuario no tiene permiso sobre el teclado físico, así que el driver no puede leerlo. `numberpad.py` sigue funcionando en ese caso; el original se cae al arrancar.
+- El usuario no tiene permiso sobre el teclado físico, así que el driver no puede leerlo. `numberpad.py` sigue funcionando en ese caso. Ese cambio está propuesto al proyecto original en el [PR #331](https://github.com/asus-linux-drivers/asus-numberpad-driver/pull/331).
 - El estado de Bloq Num se lee del LED del teclado en `/sys`, que es de lectura pública. La sincronización entre Bloq Num y el teclado numérico funciona igual que en el original.
 - El código se instala en `/usr/local/lib/asus-numberpad-driver`, de root y de solo lectura. La configuración va en `~/.config/asus-numberpad-driver/`.
 - Las dependencias se instalan desde los paquetes de Debian, no desde PyPI.
