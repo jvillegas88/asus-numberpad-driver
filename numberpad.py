@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 
-# Modified by jvillegas88 on 2026-12-19: keeps running without the keyboard
-# when its input device is not readable (see HARDENED.md).
+# Modified by jvillegas88 on 2026-12-19: keeps running when the keyboard
+# input device is not readable, reading NumLock from its LED in sysfs
+# (see HARDENED.md).
 
 import configparser
 import importlib
@@ -1354,6 +1355,7 @@ def get_compose_key_start_events_for_unicode_string(reset_udev = True):
 touchpad: Optional[str] = None
 touchpad_name: Optional[str] = None
 keyboard: Optional[str] = None
+keyboard_numlock_led: Optional[str] = None
 d_k = None
 fd_k = None
 numlock_lock = threading.Lock()
@@ -1441,8 +1443,15 @@ while try_times > 0:
 
                         d_k = None
                 except PermissionError:
-                    log.info('Keyboard %s is not readable, continuing without it', keyboard)
-                    keyboard_detected = 0
+                    # the NumLock LED stays readable in sysfs without access to the keyboard
+                    numlock_leds = glob.glob('/sys/class/input/event' + str(keyboard) + '/device/*::numlock/brightness')
+                    if numlock_leds:
+                        keyboard_detected = 2
+                        keyboard_numlock_led = numlock_leds[0]
+                        log.info('Keyboard %s is not readable, using only its NumLock LED %s', keyboard, keyboard_numlock_led)
+                    else:
+                        keyboard_detected = 0
+                        log.info('Keyboard %s is not readable, skipping it', keyboard)
                     keyboard = None
 
             # Do not stop looking if touchpad and keyboard have been found
@@ -1932,20 +1941,23 @@ def deactivate_numpad():
 
 
 def get_system_numlock():
-    global keyboard, last_system_numlock
+    global keyboard, keyboard_numlock_led, last_system_numlock
 
     system_numlock = None
     system_numlock_changed = True
 
-    if not keyboard:
+    if keyboard:
+        with open('/dev/input/event' + str(keyboard), 'rb') as fd_k:
+            d_k = Device(fd_k)
+            state = d_k.value[EV_LED.LED_NUML]
+            d_k = None
+
+            system_numlock = bool(state)
+    elif keyboard_numlock_led:
+        with open(keyboard_numlock_led) as led:
+            system_numlock = led.read().strip() != '0'
+    else:
         return system_numlock, system_numlock_changed
-
-    with open('/dev/input/event' + str(keyboard), 'rb') as fd_k:
-        d_k = Device(fd_k)
-        state = d_k.value[EV_LED.LED_NUML]
-        d_k = None
-
-        system_numlock = bool(state)
 
     # React to changes of the physical keyboard LED, not its persistent
     # level: a synthetic NumLock press may leave that LED unchanged.
@@ -3378,7 +3390,7 @@ try:
 
     # if keyboard with numlock indicator was found
     # thread for listening change of system numlock
-    if keyboard:
+    if keyboard or keyboard_numlock_led:
         t = threading.Thread(target=check_system_numlock_status)
         t.daemon = True
         threads.append(t)
